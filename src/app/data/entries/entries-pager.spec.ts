@@ -125,6 +125,102 @@ describe('EntriesPager', () => {
     expect(await pager.jumpTo(query, '2020-01-01')).toBe(-1);
   });
 
+  describe('refresh', () => {
+    /** A full page of ids starting at `offset`, so a page says which offset it came from. */
+    function pageAt(offset: number, hasMore: boolean): EntryPage {
+      return {
+        entries: Array.from({ length: 50 }, (_, index) => entry({ id: offset + index + 1 })),
+        has_more: hasMore,
+      };
+    }
+
+    function offsetsOf(listEntries: ReturnType<typeof vi.fn>): number[] {
+      return (listEntries.mock.calls as [number, ListEntriesQuery][]).map(([, q]) => q.offset);
+    }
+
+    it('refetches every buffered page instead of dropping back to the first', async () => {
+      const listEntries = vi.fn((_accountId: number, q: ListEntriesQuery): Promise<EntryPage> =>
+        Promise.resolve(pageAt(q.offset, q.offset < 100)),
+      );
+      const pager = createPager({ listEntries });
+      await pager.reload(query);
+      await pager.loadMore(query);
+      expect(pager.entries()).toHaveLength(100);
+      listEntries.mockClear();
+
+      await pager.refresh(query);
+
+      expect(offsetsOf(listEntries)).toEqual([0, 50]);
+      expect(pager.entries()).toHaveLength(100);
+      expect(pager.hasMore()).toBe(true);
+    });
+
+    it('leaves the buffer alone until the refreshed pages have landed', async () => {
+      let resolveRefresh!: (page: EntryPage) => void;
+      const listEntries = vi
+        .fn()
+        .mockResolvedValueOnce({ entries: [entry({ id: 1 }), entry({ id: 2 })], has_more: false })
+        .mockImplementationOnce(() => new Promise((resolve) => (resolveRefresh = resolve)));
+      const pager = createPager({ listEntries });
+      await pager.reload(query);
+
+      const refreshing = pager.refresh(query);
+      await Promise.resolve();
+      expect(pager.entries().map((e) => e.id)).toEqual([1, 2]);
+
+      resolveRefresh({ entries: [entry({ id: 1 }), entry({ id: 3 })], has_more: false });
+      await refreshing;
+      expect(pager.entries().map((e) => e.id)).toEqual([1, 3]);
+    });
+
+    it('discards a refresh overtaken by a reload, leaving the reload in charge', async () => {
+      let resolveRefresh!: (page: EntryPage) => void;
+      const listEntries = vi
+        .fn()
+        .mockResolvedValueOnce({ entries: [entry({ id: 1 })], has_more: false })
+        .mockImplementationOnce(() => new Promise((resolve) => (resolveRefresh = resolve)))
+        .mockResolvedValueOnce({ entries: [entry({ id: 9 })], has_more: false });
+      const pager = createPager({ listEntries });
+      await pager.reload(query);
+
+      const refreshing = pager.refresh(query);
+      await pager.reload({ ...query, sort: 'ASC' });
+      resolveRefresh({ entries: [entry({ id: 1 })], has_more: false });
+      await refreshing;
+
+      expect(pager.entries().map((e) => e.id)).toEqual([9]);
+    });
+
+    it('falls back to a plain reload when nothing is buffered yet', async () => {
+      const listEntries = vi
+        .fn()
+        .mockResolvedValue({ entries: [entry({ id: 1 })], has_more: false });
+      const pager = createPager({ listEntries });
+
+      await pager.refresh(query);
+
+      expect(offsetsOf(listEntries)).toEqual([0]);
+      expect(pager.entries().map((e) => e.id)).toEqual([1]);
+    });
+
+    it('stops at the first refreshed page reporting no more, so the buffer can shrink', async () => {
+      const listEntries = vi
+        .fn()
+        .mockResolvedValueOnce(pageAt(0, true))
+        .mockResolvedValueOnce(pageAt(50, false))
+        .mockResolvedValueOnce(pageAt(0, false));
+      const pager = createPager({ listEntries });
+      await pager.reload(query);
+      await pager.loadMore(query);
+
+      await pager.refresh(query);
+
+      expect(offsetsOf(listEntries)).toEqual([0, 50, 0]);
+      expect(pager.entries()).toHaveLength(50);
+      expect(pager.hasMore()).toBe(false);
+    });
+  });
+
   it('patches the buffered row in place on setReconciled, without refetching', async () => {
     const listEntries = vi
       .fn()

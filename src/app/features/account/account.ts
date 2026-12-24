@@ -2,6 +2,8 @@ import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrollin
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -163,6 +165,9 @@ export class Account {
   private readonly recurringRulesApi = inject(RecurringRulesApi);
 
   protected readonly displaySettings = inject(DisplaySettingsService);
+
+  /** Only for `afterNextRender` outside the constructor — see `refreshInPlace`. */
+  private readonly injector = inject(Injector);
 
   private readonly viewport = viewChild(CdkVirtualScrollViewport);
 
@@ -435,6 +440,31 @@ export class Account {
     }
   }
 
+  /**
+   * Refetches the buffered range after a write and leaves the viewport where
+   * the user left it. A save can move or hide its row (a changed date
+   * re-sorts, a ticked box can fall out of the unreconciled filter), so the
+   * pages have to come from the backend again — but a plain `reload` would
+   * drop to page 0 and clamp anyone scrolled past it back to the top, which
+   * is the bug this exists to avoid.
+   *
+   * The offset is read before the refetch and reapplied after the next
+   * render: the viewport only knows the new content height once the refreshed
+   * buffer is rendered, and scrolling to an offset taller than the content
+   * silently clamps.
+   */
+  private async refreshInPlace(): Promise<void> {
+    const viewport = this.viewport();
+    const offset = viewport?.measureScrollOffset() ?? 0;
+
+    await this.pager.refresh(this.query());
+
+    if (viewport === undefined || offset === 0) {
+      return;
+    }
+    afterNextRender(() => viewport.scrollToOffset(offset), { injector: this.injector });
+  }
+
   /** Opens the creation row at the top of the list, on an empty draft. */
   protected startCreate(): void {
     this.resetDraft();
@@ -531,7 +561,7 @@ export class Account {
       toast.error(parseEntryError(error));
     } finally {
       this.saving.set(false);
-      void this.pager.reload(this.query());
+      void this.refreshInPlace();
     }
   }
 
@@ -547,7 +577,7 @@ export class Account {
     try {
       await this.pager.setReconciled(entry.id, !entry.reconciled);
       if (this.filterUnreconciled()) {
-        await this.pager.reload(this.query());
+        await this.refreshInPlace();
       }
     } catch (error) {
       toast.error(parseEntryError(error));
@@ -568,7 +598,7 @@ export class Account {
     try {
       await this.pager.deleteEntry(entry.id);
       this.editing.set(null);
-      void this.pager.reload(this.query());
+      void this.refreshInPlace();
     } catch (error) {
       toast.error(parseEntryError(error));
     }

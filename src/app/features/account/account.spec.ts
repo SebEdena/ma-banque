@@ -634,6 +634,76 @@ describe('Account', () => {
     expect(queryOf(entriesApi)).toMatchObject({ offset: 50 });
   });
 
+  describe('scroll retention', () => {
+    /**
+     * Scrolls two pages in, then hands back the spies the restore is asserted
+     * on — jsdom gives the viewport no layout, so both the measurement and
+     * the scroll itself have to be faked.
+     */
+    async function scrolledTwoPages(entriesApi: StubEntriesApi, offset = 1320) {
+      const fixture = await createAccount(entriesApi);
+      await scrollToIndex(fixture, 40);
+      expect(buffered(fixture)).toBe(60);
+      entriesApi.listEntries.mockClear();
+
+      return {
+        fixture,
+        scrollToOffset: vi
+          .spyOn(viewportOf(fixture), 'scrollToOffset')
+          .mockImplementation(() => undefined),
+        measured: vi.spyOn(viewportOf(fixture), 'measureScrollOffset').mockReturnValue(offset),
+      };
+    }
+
+    it('keeps every buffered page and the scroll offset when an entry is saved', async () => {
+      const entriesApi = stubEntriesApi(manyEntries(60));
+      const { fixture, scrollToOffset } = await scrolledTwoPages(entriesApi);
+
+      await click(fixture, 'entries-new');
+      await type(fixture, 'entry-form-label', 'Boulangerie');
+      await type(fixture, 'entry-form-amount', '-12.40');
+      await click(fixture, 'entry-save');
+
+      expect(offsetsOf(entriesApi)).toEqual([0, 50]);
+      expect(buffered(fixture)).toBe(60);
+      expect(scrollToOffset).toHaveBeenCalledWith(1320);
+    });
+
+    it('keeps the scroll offset when an entry is deleted', async () => {
+      const entriesApi = stubEntriesApi(manyEntries(60));
+      const { fixture, scrollToOffset } = await scrolledTwoPages(entriesApi);
+
+      await click(fixture, 'entry-delete');
+      await click(fixture, 'confirm-accept');
+
+      expect(offsetsOf(entriesApi)).toEqual([0, 50]);
+      expect(scrollToOffset).toHaveBeenCalledWith(1320);
+    });
+
+    it('leaves the viewport alone when the user was already at the top', async () => {
+      const entriesApi = stubEntriesApi(manyEntries(60));
+      const { fixture, scrollToOffset } = await scrolledTwoPages(entriesApi, 0);
+
+      await click(fixture, 'entries-new');
+      await type(fixture, 'entry-form-label', 'Boulangerie');
+      await type(fixture, 'entry-form-amount', '-12.40');
+      await click(fixture, 'entry-save');
+
+      expect(scrollToOffset).not.toHaveBeenCalled();
+    });
+
+    it('still resets to the top, and to one page, when a filter changes', async () => {
+      const entriesApi = stubEntriesApi(manyEntries(60));
+      const { fixture, scrollToOffset } = await scrolledTwoPages(entriesApi);
+
+      await setDate(fixture, 'entries-from', '01/02/2026');
+
+      expect(offsetsOf(entriesApi)).toEqual([0]);
+      expect(buffered(fixture)).toBeLessThanOrEqual(50);
+      expect(scrollToOffset).not.toHaveBeenCalled();
+    });
+  });
+
   it('jumps to the first entry at or before the target date', async () => {
     const entriesApi = stubEntriesApi(manyEntries(60));
     const fixture = await createAccount(entriesApi);
@@ -1210,6 +1280,18 @@ describe('Account', () => {
     });
   });
 });
+
+/** Every offset the screen has asked a page for, oldest first. */
+function offsetsOf(entriesApi: StubEntriesApi): number[] {
+  return (entriesApi.listEntries.mock.calls as [number, ListEntriesQuery][]).map(
+    ([, query]) => query.offset,
+  );
+}
+
+/** How many entries the screen is holding — the virtual list's own array. */
+function buffered(fixture: ComponentFixture<Account>): number {
+  return (fixture.componentInstance as unknown as { entries(): Entry[] }).entries().length;
+}
 
 function viewportOf(fixture: ComponentFixture<Account>): CdkVirtualScrollViewport {
   return fixture.debugElement
