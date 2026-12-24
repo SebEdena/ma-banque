@@ -297,6 +297,26 @@ export class Account {
       this.editing.set(null);
       void this.generateThenReload(query);
     });
+
+    /**
+     * The panel belongs to the account it was opened on: its summary is
+     * fetched per account, and only `togglePanel` fetches it. Closing the
+     * panel when `accountId` changes keeps a component the router reused
+     * across a route-parameter change from showing the previous account's
+     * figures. Unreachable today — account-to-account navigation goes
+     * through the home screen, which destroys this component — but the
+     * coupling is invisible from the call site that would introduce it.
+     *
+     * Keyed on `accountId` alone, deliberately: the register's effect above
+     * reads `query()`, which folds in `filterUnreconciled` and so depends on
+     * `panelOpen`. Resetting from there would write a signal that effect
+     * reads.
+     */
+    effect(() => {
+      this.accountId();
+      this.panelOpen.set(false);
+      this.summary.set(null);
+    });
   }
 
   /**
@@ -321,6 +341,12 @@ export class Account {
               if (count > 0) {
                 toast.info(generatedEntriesMessage(count));
                 void this.accountsStore.refreshFigures();
+                // Occurrences land unreconciled, so they move the panel's
+                // unreconciled count — which is also what disables its
+                // filter checkbox. Reached from `onRulesClosed` with the
+                // panel already open; on the screen's first load there is
+                // no open panel for this to cost a round trip.
+                void this.refreshSummaryIfOpen();
               }
             },
             (error: unknown) => {
@@ -362,6 +388,13 @@ export class Account {
     try {
       await this.accountsStore.update(this.accountId(), input);
       this.editingAccount.set(false);
+      // `update_account` rewrites the opening-balance system entry, so the
+      // register's own first row and the panel's reconciled balance — which
+      // counts that entry whether or not it is ticked, per
+      // `infra::entry::sum_reconciled_up_to`'s `is_system = 1` — both moved.
+      // The header pill needs nothing here: `AccountsStore.update` reloads.
+      void this.refreshInPlace();
+      void this.refreshSummaryIfOpen();
     } catch (error) {
       toast.error(parseAccountError(error));
     } finally {
@@ -387,6 +420,20 @@ export class Account {
 
   private refreshSummary(): Promise<void> {
     return this.storeSummary(() => this.reconciliationApi.summary(this.accountId()));
+  }
+
+  /**
+   * Every entry mutation moves the panel's figures: an amount edit or a
+   * deletion changes the reconciled balance when the row is ticked, and a
+   * creation or deletion changes the unreconciled count either way. The
+   * account's own balance gets the same treatment through
+   * `AccountsStore.refreshFigures`.
+   *
+   * Skipped while the panel is closed, since `togglePanel` fetches the
+   * summary on the way open — a closed panel has nothing to go stale.
+   */
+  private refreshSummaryIfOpen(): Promise<void> {
+    return this.panelOpen() ? this.refreshSummary() : Promise.resolve();
   }
 
   /** Every reconciliation command answers with the recomputed summary. */
@@ -567,6 +614,7 @@ export class Account {
       // account list, which Rust derives from the register on every read —
       // so a saved entry leaves both stale until this refetch.
       void this.accountsStore.refreshFigures();
+      void this.refreshSummaryIfOpen();
     }
   }
 
@@ -594,9 +642,7 @@ export class Account {
       toast.error(parseEntryError(error));
     }
 
-    if (this.panelOpen()) {
-      void this.refreshSummary();
-    }
+    void this.refreshSummaryIfOpen();
   }
 
   protected async confirmDelete(): Promise<void> {
@@ -611,6 +657,7 @@ export class Account {
       this.editing.set(null);
       void this.refreshInPlace();
       void this.accountsStore.refreshFigures();
+      void this.refreshSummaryIfOpen();
     } catch (error) {
       toast.error(parseEntryError(error));
     }

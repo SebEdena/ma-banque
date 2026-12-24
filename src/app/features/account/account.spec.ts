@@ -1169,6 +1169,142 @@ describe('Account', () => {
     expect(reconciliationApi.summary).toHaveBeenCalledTimes(2);
   });
 
+  it('refetches the panel’s figures after an entry is saved', async () => {
+    const entriesApi = stubEntriesApi([entry()]);
+    const reconciliationApi = stubReconciliationApi();
+    const fixture = await createAccount(entriesApi, undefined, reconciliationApi);
+
+    await click(fixture, 'reconciliation-toggle');
+    await click(fixture, 'entries-new');
+    await type(fixture, 'entry-form-label', 'Boulangerie');
+    await type(fixture, 'entry-form-amount', '-12.40');
+    reconciliationApi.next({ reconciled_balance: 972.1, delta: 27.9 });
+    await click(fixture, 'entry-save');
+
+    // An edited amount moves the reconciled balance whenever the row is
+    // ticked, and a creation moves the unreconciled count either way.
+    expect(reconciliationApi.summary).toHaveBeenCalledTimes(2);
+    expect(one(fixture, 'reconciliation-delta')?.textContent).toContain('27,90');
+  });
+
+  it('refetches the panel’s figures after a ticked row’s amount is edited', async () => {
+    const entriesApi = stubEntriesApi([entry({ id: 7, amount: -25.5, reconciled: true })]);
+    const reconciliationApi = stubReconciliationApi();
+    const fixture = await createAccount(entriesApi, undefined, reconciliationApi);
+
+    await click(fixture, 'reconciliation-toggle');
+    rows(fixture)[0].click();
+    await settle(fixture);
+    await type(fixture, 'entry-form-amount', '-40.00');
+    reconciliationApi.next({ reconciled_balance: 970, delta: 30 });
+    await click(fixture, 'entry-save');
+
+    expect(entriesApi.updateEntry).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ amount: -40 }),
+    );
+    expect(reconciliationApi.summary).toHaveBeenCalledTimes(2);
+    expect(one(fixture, 'reconciliation-delta')?.textContent).toContain('30,00');
+  });
+
+  it('refetches the panel’s figures when Débit/Crédit flips a ticked row’s sign', async () => {
+    const entriesApi = stubEntriesApi([entry({ id: 7, amount: -25.5, reconciled: true })]);
+    const reconciliationApi = stubReconciliationApi();
+    const fixture = await createAccount(entriesApi, undefined, reconciliationApi);
+
+    await click(fixture, 'reconciliation-toggle');
+    rows(fixture)[0].click();
+    await settle(fixture);
+    // The sign is the whole edit: a debit turned credit moves the reconciled
+    // balance by twice the amount, the largest jump this panel can show.
+    await click(fixture, 'entry-form-credit');
+    reconciliationApi.next({ reconciled_balance: 1035.5, delta: -35.5 });
+    await click(fixture, 'entry-save');
+
+    expect(entriesApi.updateEntry).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ amount: 25.5 }),
+    );
+    expect(reconciliationApi.summary).toHaveBeenCalledTimes(2);
+    expect(one(fixture, 'reconciliation-delta')?.textContent).toContain('-35,50');
+  });
+
+  it('refetches the register and the panel after the opening balance is edited', async () => {
+    const entriesApi = stubEntriesApi([entry()]);
+    const reconciliationApi = stubReconciliationApi();
+    const fixture = await createAccount(
+      entriesApi,
+      stubCategoriesApi(),
+      reconciliationApi,
+      stubRecurringRulesApi(),
+      { updateAccount: vi.fn().mockResolvedValue(accountFixture({ id: 1 })) },
+    );
+
+    await click(fixture, 'reconciliation-toggle');
+    await click(fixture, 'account-settings-button');
+    const name = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-account-settings-modal [data-testid="account-name"]',
+    ) as HTMLInputElement;
+    name.value = 'Compte renommé';
+    name.dispatchEvent(new Event('input'));
+    await settle(fixture);
+    const listCalls = entriesApi.listEntries.mock.calls.length;
+    reconciliationApi.next({ reconciled_balance: 1084.5, delta: -84.5 });
+    await click(fixture, 'account-save');
+
+    // `update_account` rewrites the opening-balance system entry, which the
+    // register renders as its first row and the reconciled balance counts
+    // whether or not it is ticked.
+    expect(entriesApi.listEntries.mock.calls.length).toBe(listCalls + 1);
+    expect(reconciliationApi.summary).toHaveBeenCalledTimes(2);
+    expect(one(fixture, 'reconciliation-delta')?.textContent).toContain('-84,50');
+  });
+
+  it('refetches the panel’s figures after an entry is deleted', async () => {
+    const entriesApi = stubEntriesApi([entry({ id: 7 })]);
+    const reconciliationApi = stubReconciliationApi();
+    const fixture = await createAccount(entriesApi, undefined, reconciliationApi);
+
+    await click(fixture, 'reconciliation-toggle');
+    await click(fixture, 'entry-delete');
+    reconciliationApi.next({ reconciled_balance: 1010, delta: -10 });
+    await click(fixture, 'confirm-accept');
+
+    expect(reconciliationApi.summary).toHaveBeenCalledTimes(2);
+    expect(one(fixture, 'reconciliation-delta')?.textContent).toContain('-10,00');
+  });
+
+  it('leaves the panel’s figures alone while it is closed', async () => {
+    const entriesApi = stubEntriesApi([entry({ id: 7 })]);
+    const reconciliationApi = stubReconciliationApi();
+    const fixture = await createAccount(entriesApi, undefined, reconciliationApi);
+
+    await click(fixture, 'entry-reconciled');
+    await click(fixture, 'entry-delete');
+    await click(fixture, 'confirm-accept');
+
+    // Opening the panel fetches the summary, so a closed one has nothing to
+    // go stale — and nothing to spend a round trip on.
+    expect(reconciliationApi.summary).not.toHaveBeenCalled();
+  });
+
+  it('closes the panel when the route moves to another account', async () => {
+    const reconciliationApi = stubReconciliationApi();
+    const fixture = await createAccount(stubEntriesApi([entry()]), undefined, reconciliationApi);
+
+    await click(fixture, 'reconciliation-toggle');
+    expect(one(fixture, 'reconciliation-panel')).not.toBeNull();
+
+    fixture.componentRef.setInput('accountId', 2);
+    await settle(fixture);
+
+    // The summary is fetched per account and only on the way open, so a
+    // reused component would otherwise keep showing account 1's figures.
+    expect(one(fixture, 'reconciliation-panel')).toBeNull();
+    expect(reconciliationApi.summary).toHaveBeenCalledTimes(1);
+    expect(reconciliationApi.summary).toHaveBeenCalledWith(1);
+  });
+
   it('stores an edited bank balance and shows the figures it comes back with', async () => {
     const reconciliationApi = stubReconciliationApi();
     const fixture = await createAccount(stubEntriesApi([entry()]), undefined, reconciliationApi);
@@ -1278,6 +1414,29 @@ describe('Account', () => {
       expect(recurringRulesApi.openAccount).toHaveBeenCalledTimes(2);
       expect(entriesApi.listEntries).toHaveBeenCalled();
       expect(toast.info).toHaveBeenCalledWith('2 écritures générées');
+    });
+
+    it('refetches the panel’s figures for the occurrences the modal’s close generated', async () => {
+      const recurringRulesApi = stubRecurringRulesApi(
+        vi.fn().mockResolvedValueOnce(0).mockResolvedValueOnce(2),
+      );
+      const reconciliationApi = stubReconciliationApi();
+      const fixture = await createAccount(
+        stubEntriesApi([entry()]),
+        stubCategoriesApi(),
+        reconciliationApi,
+        recurringRulesApi,
+      );
+
+      await click(fixture, 'reconciliation-toggle');
+      reconciliationApi.next({ unreconciled_count: 6 });
+      await click(fixture, 'recurring-open');
+      await click(fixture, 'modal-backdrop');
+      await settle(fixture);
+
+      // Generated occurrences land unreconciled, so the count the filter
+      // checkbox reads moved even though the reconciled balance did not.
+      expect(reconciliationApi.summary).toHaveBeenCalledTimes(2);
     });
   });
 
