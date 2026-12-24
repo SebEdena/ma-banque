@@ -68,7 +68,7 @@ import { RowCategory, SYSTEM_CATEGORY, UNCATEGORIZED } from './row-category';
 const PREFETCH_MARGIN = 20;
 
 /** Row height in pixels, fixed so CDK Virtual Scroll can size the scrollbar. */
-const ROW_HEIGHT = 66;
+const ROW_HEIGHT = 50;
 
 /** Which row the inline form is open on: the creation row, or an entry's id. */
 type EditTarget = 'new' | number;
