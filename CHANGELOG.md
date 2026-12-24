@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.11.0] - 2026-12-24
+
+### Bug Fixes
+
+- Keep the register's scroll position when an entry is written
+- Refresh account figures after entry mutations
+- Keep the inline date field legible at the scaled row size
+
+### Features
+
+- Scale the register row to 0.75x
+- Save the inline row on Enter and name its rows for screen readers
+
+### Refactor
+
+- Rescale the register row to 0.9x instead of 0.75x
+
 ## [0.10.7] - 2026-09-20
 
 ### Bug Fixes
