@@ -301,6 +301,18 @@ async function commit(
   await settle(fixture);
 }
 
+/** Presses a key in one of the inline form's fields, as the user would. */
+async function pressIn(
+  fixture: ComponentFixture<Account>,
+  testId: string,
+  key: string,
+): Promise<void> {
+  (one(fixture, testId) as HTMLElement).dispatchEvent(
+    new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+  );
+  await settle(fixture);
+}
+
 async function type(
   fixture: ComponentFixture<Account>,
   testId: string,
@@ -760,6 +772,110 @@ describe('Account', () => {
 
     expect(one(fixture, 'entry-form-label')).toBeNull();
     expect(rows(fixture)[0].querySelector('[data-testid="entry-delete"]')).toBeNull();
+  });
+
+  it('saves the edited row on Enter, without the row reopening behind it', async () => {
+    const entriesApi = stubEntriesApi([entry({ id: 7, label: 'Courses', amount: -25.5 })]);
+    const fixture = await createAccount(entriesApi);
+
+    rows(fixture)[0].click();
+    await settle(fixture);
+    await type(fixture, 'entry-form-label', 'Courses du samedi');
+    await pressIn(fixture, 'entry-form-label', 'Enter');
+
+    expect(entriesApi.updateEntry).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ label: 'Courses du samedi', amount: -25.5 }),
+    );
+    // The row listens for Enter itself to open the form; the form's own Enter
+    // must not bubble up and reopen the row it just saved.
+    expect(one(fixture, 'entry-form-label')).toBeNull();
+  });
+
+  it('cancels the edited row on Escape, leaving the entry untouched', async () => {
+    const entriesApi = stubEntriesApi([entry({ id: 7, label: 'Courses', amount: -25.5 })]);
+    const fixture = await createAccount(entriesApi);
+
+    rows(fixture)[0].click();
+    await settle(fixture);
+    await type(fixture, 'entry-form-label', 'Courses du samedi');
+    await pressIn(fixture, 'entry-form-label', 'Escape');
+
+    expect(entriesApi.updateEntry).not.toHaveBeenCalled();
+    expect(one(fixture, 'entry-form-label')).toBeNull();
+    expect(textIn(rows(fixture)[0], 'entry-label')).toBe('Courses');
+  });
+
+  it('saves the creation row on Enter too', async () => {
+    const entriesApi = stubEntriesApi([entry()]);
+    const fixture = await createAccount(entriesApi);
+
+    await click(fixture, 'entries-new');
+    await type(fixture, 'entry-form-label', 'Boulangerie');
+    await type(fixture, 'entry-form-amount', '-4,20');
+    await pressIn(fixture, 'entry-form-amount', 'Enter');
+
+    expect(entriesApi.createEntry).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ label: 'Boulangerie', amount: -4.2 }),
+    );
+  });
+
+  it('names each row for a screen reader and places it in the list', async () => {
+    const fixture = await createAccount(
+      stubEntriesApi([entry({ id: 7, label: 'Courses', amount: -25.5 })]),
+    );
+
+    const viewport = one(fixture, 'entries-viewport') as HTMLElement;
+    expect(viewport.getAttribute('role')).toBe('list');
+    expect(viewport.getAttribute('aria-label')).toBe('Écritures du compte');
+
+    const row = rows(fixture)[0];
+    expect(row.getAttribute('role')).toBe('listitem');
+    expect(row.getAttribute('aria-posinset')).toBe('1');
+    expect(row.getAttribute('aria-setsize')).toBe('1');
+    // The row is a bare focusable div, so its name has to carry the same data
+    // its children render — otherwise focus announces unlabelled loose text.
+    expect(row.getAttribute('aria-label')).toBe(
+      [textIn(row, 'entry-date'), 'Alimentation', 'Courses', textIn(row, 'entry-amount')].join(
+        ', ',
+      ),
+    );
+  });
+
+  it('names the system row by its own label and category', async () => {
+    const fixture = await createAccount(
+      stubEntriesApi([entry({ id: 1, is_system: true, date: '2026-01-01', amount: 500 })]),
+    );
+
+    const row = rows(fixture)[0];
+    expect(row.getAttribute('aria-label')).toContain('Solde de départ');
+    expect(row.getAttribute('aria-label')).toContain('Solde initial');
+    // Read-only, so deliberately not a tab stop — the lock glyphs are what
+    // announce why.
+    expect(row.getAttribute('tabindex')).toBeNull();
+    expect(row.querySelector('[data-testid="entry-locked"]')?.getAttribute('aria-label')).toContain(
+      'verrouillée',
+    );
+  });
+
+  it('declares the list size unknown while more pages are still to come', async () => {
+    const fixture = await createAccount(stubEntriesApi(manyEntries(60)));
+
+    expect(rows(fixture)[0].getAttribute('aria-setsize')).toBe('-1');
+  });
+
+  it('drops the row’s name while the form has replaced its contents', async () => {
+    const fixture = await createAccount(
+      stubEntriesApi([entry({ id: 7, label: 'Courses', amount: -25.5 })]),
+    );
+
+    rows(fixture)[0].click();
+    await settle(fixture);
+
+    // The name described the read-only row; over a set of fields it would
+    // only talk across them.
+    expect(rows(fixture)[0].getAttribute('aria-label')).toBeNull();
   });
 
   it('deletes an entry only once the confirmation is accepted', async () => {

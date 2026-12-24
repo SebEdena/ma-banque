@@ -251,6 +251,31 @@ export class EntryForm {
     });
   }
 
+  /**
+   * Enter saves from any of the row's own text fields, through the same
+   * `attemptSave` the save button uses — so the inline errors and the amount
+   * toast still fire on an invalid draft.
+   *
+   * Bound on the three `<input>`s rather than on the host, because the date
+   * picker and the category select own their own Enter (committing a typed
+   * date, choosing an option) and a host-level handler would hijack it. The
+   * event is stopped here as well: the edited row in `account.html` listens
+   * for `keydown.enter` to enter edit mode, and letting this one bubble would
+   * hand that handler the row it is already editing.
+   */
+  protected onEnter(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    void this.attemptSave();
+  }
+
+  /** Escape abandons the edit, exactly as the cancel button does. */
+  protected onEscape(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.cancelled.emit();
+  }
+
   private messageOf(field: FieldTree<string>): string | null {
     const state = field();
     return state.touched() && state.invalid() ? (state.errors()[0]?.message ?? null) : null;

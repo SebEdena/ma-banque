@@ -116,6 +116,24 @@ describe('EntryRow', () => {
     expect(bubbled).toBe(0);
   });
 
+  it('gives every icon-only badge a text alternative, not just a tooltip', async () => {
+    const locked = await createEntryRow(entry({ is_system: true }));
+    TestBed.resetTestingModule();
+    const recurring = await createEntryRow(entry({ is_recurring: true }));
+
+    // The tooltip directive wires up no `aria-describedby`, so without these
+    // the lock and recurring glyphs are announced as nothing at all.
+    expect(one(locked, 'entry-system-checkbox')?.getAttribute('aria-label')).toBe(
+      'Écriture système, non pointable',
+    );
+    expect(one(locked, 'entry-locked')?.getAttribute('aria-label')).toBe(
+      'Écriture verrouillée, modifiable depuis les paramètres du compte',
+    );
+    expect(one(recurring, 'entry-recurring')?.getAttribute('aria-label')).toBe(
+      'Générée par une écriture périodique',
+    );
+  });
+
   it('gives the checkbox a hit area wider than its visible box, so a near miss still toggles it', async () => {
     const fixture = await createEntryRow(entry());
 

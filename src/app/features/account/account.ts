@@ -33,7 +33,7 @@ import { CategoryInput, parseCategoryError } from '@data/categories/categories-a
 import { CategoriesStore } from '@data/categories/categories-store';
 import { CurrencyFormatPipe } from '@core/display-settings/currency-format.pipe';
 import { DisplaySettingsService } from '@core/display-settings/display-settings';
-import { formatDate, parseFormattedDate } from '@core/display-settings/format';
+import { formatAmount, formatDate, parseFormattedDate } from '@core/display-settings/format';
 import {
   ENTRY_INVALID_AMOUNT_MESSAGE,
   Entry,
@@ -573,6 +573,29 @@ export class Account {
       toast.error(parseEntryError(error));
     }
   }
+
+  /**
+   * What a screen reader hears when a row takes focus. The row is a bare
+   * focusable `div` (see the template comment for why it isn't a button), so
+   * without this its children are announced as loose, unlabelled text. The
+   * reconciled flag and the locked state are deliberately left out: the
+   * reconcile control announces its own checked state, and the lock glyphs
+   * carry their own labels.
+   */
+  protected rowLabel(entry: Entry): string {
+    const date = formatDate(parseIsoDate(entry.date), this.displaySettings.dateFormat());
+    const amount = formatAmount(entry.amount, this.displaySettings.currencyFormat());
+    const label = entry.is_system ? 'Solde de départ' : entry.label;
+    return [date, this.categoryOf(entry).name, label, amount].join(', ');
+  }
+
+  /**
+   * How many rows the list claims to hold. Virtual scrolling renders a window
+   * rather than the whole list, so each row has to state its position — and
+   * while more pages are still to come the total is genuinely unknown, which
+   * is what `-1` means to ARIA.
+   */
+  protected readonly rowSetSize = computed(() => (this.hasMore() ? -1 : this.entries().length));
 
   protected categoryOf(entry: Entry): RowCategory {
     if (entry.is_system) {

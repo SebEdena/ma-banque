@@ -111,6 +111,8 @@
       [class.border-destructive]="labelError() !== null"
       [value]="draft().label"
       (input)="patch({ label: $any($event.target).value })"
+      (keydown.enter)="onEnter($event)"
+      (keydown.escape)="onEscape($event)"
     />
     @if (labelError(); as message) {
       <span
@@ -131,6 +133,8 @@
     class="w-full rounded-[5px] border border-border bg-card px-1.5 py-0 text-[9px] text-muted-foreground outline-none"
     [value]="draft().description"
     (input)="patch({ description: $any($event.target).value })"
+    (keydown.enter)="onEnter($event)"
+    (keydown.escape)="onEscape($event)"
   />
 </span>
 
@@ -182,6 +186,8 @@
       [class.border-destructive]="amountError() !== null"
       [value]="draft().amount"
       (input)="onAmountInput($any($event.target).value)"
+      (keydown.enter)="onEnter($event)"
+      (keydown.escape)="onEscape($event)"
     />
   </span>
   @if (amountError(); as message) {
