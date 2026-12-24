@@ -320,6 +320,7 @@ export class Account {
             (count) => {
               if (count > 0) {
                 toast.info(generatedEntriesMessage(count));
+                void this.accountsStore.refreshFigures();
               }
             },
             (error: unknown) => {
@@ -562,6 +563,10 @@ export class Account {
     } finally {
       this.saving.set(false);
       void this.refreshInPlace();
+      // The header's "Solde" pill and the home screen's cards read the
+      // account list, which Rust derives from the register on every read —
+      // so a saved entry leaves both stale until this refetch.
+      void this.accountsStore.refreshFigures();
     }
   }
 
@@ -572,6 +577,12 @@ export class Account {
    * with the filter on, the row no longer matches the predicate the list
    * claims to obey, so that page is reloaded instead. Either way the panel's
    * figures just moved, so they are refetched too.
+   *
+   * The account list is deliberately *not* refetched here: reconciling an
+   * entry changes neither the balance (the signed sum of every entry,
+   * reconciled or not) nor its last-entry date, which is all the header pill
+   * and the home cards show. Only the panel's reconciled balance moves, and
+   * that comes from `refreshSummary`.
    */
   protected async toggleReconciled(entry: Entry): Promise<void> {
     try {
@@ -599,6 +610,7 @@ export class Account {
       await this.pager.deleteEntry(entry.id);
       this.editing.set(null);
       void this.refreshInPlace();
+      void this.accountsStore.refreshFigures();
     } catch (error) {
       toast.error(parseEntryError(error));
     }

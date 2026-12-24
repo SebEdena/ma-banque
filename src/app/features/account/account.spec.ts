@@ -2,6 +2,7 @@ import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import type { Mock } from 'vitest';
 import { provideBrnCalendarI18n } from '@spartan-ng/brain/calendar';
 import { provideNativeDateAdapter } from '@spartan-ng/brain/date-time';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -1277,6 +1278,111 @@ describe('Account', () => {
       expect(recurringRulesApi.openAccount).toHaveBeenCalledTimes(2);
       expect(entriesApi.listEntries).toHaveBeenCalled();
       expect(toast.info).toHaveBeenCalledWith('2 écritures générées');
+    });
+  });
+
+  /**
+   * The header's "Solde" pill reads `AccountsStore`, whose figures Rust
+   * derives from the register on every read — so anything that writes an
+   * entry has to make the store refetch, or the pill (and the home screen's
+   * cards, same store) keeps showing the balance as of the last *account*
+   * mutation until the app is restarted.
+   */
+  describe('balance freshness', () => {
+    /** 1 234,56 on the first read, 999,99 on every later one — a refetch is visible. */
+    function movingBalance(): Mock<AccountsApi['listActiveAccounts']> {
+      return vi
+        .fn<AccountsApi['listActiveAccounts']>()
+        .mockResolvedValueOnce([accountFixture({ id: 1, name: 'Compte Courant' })])
+        .mockResolvedValue([accountFixture({ id: 1, name: 'Compte Courant', balance: 999.99 })]);
+    }
+
+    function createWithMovingBalance(
+      entriesApi: StubEntriesApi,
+      listActiveAccounts: Mock<AccountsApi['listActiveAccounts']>,
+      recurringRulesApi: StubRecurringRulesApi = stubRecurringRulesApi(),
+    ): Promise<ComponentFixture<Account>> {
+      return createAccount(
+        entriesApi,
+        stubCategoriesApi(),
+        stubReconciliationApi(),
+        recurringRulesApi,
+        { listActiveAccounts },
+      );
+    }
+
+    it('refreshes the header balance after an entry is created', async () => {
+      const fixture = await createWithMovingBalance(stubEntriesApi([entry()]), movingBalance());
+      expect(one(fixture, 'account-balance')?.textContent).toContain('234,56');
+
+      await click(fixture, 'entries-new');
+      await type(fixture, 'entry-form-label', 'Boulangerie');
+      await type(fixture, 'entry-form-amount', '-12.40');
+      await setEntryDate(fixture, '05/03/2026');
+      await click(fixture, 'entry-save');
+      await settle(fixture);
+
+      expect(one(fixture, 'account-balance')?.textContent).toContain('999,99');
+    });
+
+    it('refreshes the header balance after an entry is edited', async () => {
+      const fixture = await createWithMovingBalance(
+        stubEntriesApi([entry({ id: 7 })]),
+        movingBalance(),
+      );
+
+      rows(fixture)[0].click();
+      await settle(fixture);
+      await type(fixture, 'entry-form-amount', '-30.00');
+      await click(fixture, 'entry-save');
+      await settle(fixture);
+
+      expect(one(fixture, 'account-balance')?.textContent).toContain('999,99');
+    });
+
+    it('refreshes the header balance after an entry is deleted', async () => {
+      const fixture = await createWithMovingBalance(
+        stubEntriesApi([entry({ id: 7 })]),
+        movingBalance(),
+      );
+
+      await click(fixture, 'entry-delete');
+      await click(fixture, 'confirm-accept');
+      await settle(fixture);
+
+      expect(one(fixture, 'account-balance')?.textContent).toContain('999,99');
+    });
+
+    /**
+     * Generation on open writes entries of its own, so the balance it moves
+     * has to be picked up the same way a hand-entered one is.
+     */
+    it('refreshes the header balance after recurring entries are generated', async () => {
+      const fixture = await createWithMovingBalance(
+        stubEntriesApi([entry()]),
+        movingBalance(),
+        stubRecurringRulesApi(vi.fn().mockResolvedValue(2)),
+      );
+
+      expect(one(fixture, 'account-balance')?.textContent).toContain('999,99');
+    });
+
+    /**
+     * Reconciling moves neither the balance nor the last-entry date, so it
+     * must not cost a refetch of both account lists on every checkbox click.
+     */
+    it('does not refetch the accounts when a row is reconciled', async () => {
+      const listActiveAccounts = movingBalance();
+      const fixture = await createWithMovingBalance(
+        stubEntriesApi([entry({ id: 7, reconciled: false })]),
+        listActiveAccounts,
+      );
+      listActiveAccounts.mockClear();
+
+      await click(fixture, 'entry-reconciled');
+      await settle(fixture);
+
+      expect(listActiveAccounts).not.toHaveBeenCalled();
     });
   });
 });
