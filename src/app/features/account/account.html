@@ -261,7 +261,7 @@
       @if (editing() === 'new') {
         <div
           data-testid="entry-new-row"
-          class="flex shrink-0 items-center gap-3 border-b-2 px-4 py-2"
+          class="flex shrink-0 items-center gap-3 border-b-2 px-3.5 py-1.5"
           [style.border-bottom-color]="account.color"
           [style.background-color]="account.color + '14'"
         >
@@ -319,7 +319,7 @@
             [attr.data-system]="entry.is_system"
             [attr.data-editing]="editing() === entry.id"
             [attr.tabindex]="entry.is_system ? null : 0"
-            class="flex items-center gap-3 border-b border-border px-4 outline-none"
+            class="flex items-center gap-3 border-b border-border px-3.5 outline-none"
             [class.cursor-pointer]="!entry.is_system && editing() !== entry.id"
             [style.height.px]="rowHeight"
             [style.background-color]="editing() === entry.id ? account.color + '14' : ''"
