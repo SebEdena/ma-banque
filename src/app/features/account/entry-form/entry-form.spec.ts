@@ -97,6 +97,18 @@ function selectCategory(fixture: ComponentFixture<EntryForm>, itemTestId: string
   fixture.detectChanges();
 }
 
+async function press(
+  fixture: ComponentFixture<EntryForm>,
+  testId: string,
+  key: string,
+): Promise<KeyboardEvent> {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  (one(fixture, testId) as HTMLElement).dispatchEvent(event);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return event;
+}
+
 describe('EntryForm', () => {
   it('renders the draft it is given into its fields', async () => {
     const fixture = await createEntryForm(
@@ -310,5 +322,85 @@ describe('EntryForm', () => {
     fixture.detectChanges();
 
     expect((one(fixture, 'entry-save') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('saves on Enter from any of its text fields, same as the save button', async () => {
+    for (const testId of ['entry-form-label', 'entry-form-description', 'entry-form-amount']) {
+      TestBed.resetTestingModule();
+      const fixture = await createEntryForm(draft({ label: 'Courses', amount: '-12.40' }));
+      const amounts: number[] = [];
+      fixture.componentInstance.saved.subscribe((amount) => amounts.push(amount));
+
+      await press(fixture, testId, 'Enter');
+
+      expect(amounts).toEqual([-12.4]);
+    }
+  });
+
+  it('runs Enter through the same validation as the button, inline error and amount rejection included', async () => {
+    const fixture = await createEntryForm(draft({ label: '', amount: 'abc' }));
+    const amounts: number[] = [];
+    let rejections = 0;
+    fixture.componentInstance.saved.subscribe((amount) => amounts.push(amount));
+    fixture.componentInstance.amountRejected.subscribe(() => (rejections += 1));
+
+    await press(fixture, 'entry-form-label', 'Enter');
+
+    expect(amounts).toEqual([]);
+    expect(rejections).toBe(1);
+    expect(one(fixture, 'entry-form-label-error')).not.toBeNull();
+    expect(one(fixture, 'entry-form-amount-error')).not.toBeNull();
+  });
+
+  it('cancels on Escape from any of its text fields, same as the cancel button', async () => {
+    for (const testId of ['entry-form-label', 'entry-form-description', 'entry-form-amount']) {
+      TestBed.resetTestingModule();
+      const fixture = await createEntryForm(draft({ label: 'Courses', amount: '-12.40' }));
+      let cancels = 0;
+      const amounts: number[] = [];
+      fixture.componentInstance.cancelled.subscribe(() => (cancels += 1));
+      fixture.componentInstance.saved.subscribe((amount) => amounts.push(amount));
+
+      await press(fixture, testId, 'Escape');
+
+      expect([cancels, amounts]).toEqual([1, []]);
+    }
+  });
+
+  it('keeps Enter and Escape from bubbling to the row that hosts the form', async () => {
+    const fixture = await createEntryForm(draft({ label: 'Courses', amount: '-12.40' }));
+    const seen: string[] = [];
+    (fixture.nativeElement as HTMLElement).addEventListener('keydown', (event) =>
+      seen.push((event as KeyboardEvent).key),
+    );
+
+    const enter = await press(fixture, 'entry-form-label', 'Enter');
+    const escape = await press(fixture, 'entry-form-label', 'Escape');
+
+    // The edited row listens for `keydown.enter` to enter edit mode; a form
+    // Enter that bubbled would hand it the row it is already editing.
+    expect(seen).toEqual([]);
+    expect([enter.defaultPrevented, escape.defaultPrevented]).toEqual([true, true]);
+  });
+
+  it('leaves the date picker’s and the category select’s own Enter alone', async () => {
+    const fixture = await createEntryForm(draft({ label: 'Courses', amount: '-12.40' }));
+    const amounts: number[] = [];
+    fixture.componentInstance.saved.subscribe((amount) => amounts.push(amount));
+
+    // Those components commit a typed date / pick an option on Enter, so the
+    // handlers are bound on the three plain `<input>`s rather than the host.
+    dateInput(fixture).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    one(fixture, 'entry-form-category')
+      ?.querySelector('button')
+      ?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(amounts).toEqual([]);
   });
 });

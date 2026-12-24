@@ -288,6 +288,8 @@
       } @else {
         <cdk-virtual-scroll-viewport
           data-testid="entries-viewport"
+          role="list"
+          aria-label="Écritures du compte"
           class="h-full"
           [itemSize]="rowHeight"
           (scrolledIndexChange)="onScrolledIndex($event)"
@@ -296,12 +298,23 @@
             A row is focusable and Enter-activated, but deliberately not
             `role="button"`: it hosts its own buttons (reconcile, delete, and
             the whole form once editing), which a button role would nest
-            inside another.
+            inside another. `role="listitem"` instead, with the position
+            attributes virtual scrolling otherwise destroys — only a window of
+            rows is in the DOM, so each one has to say where in the list it
+            sits, and `rowSetSize` says the total is still unknown while pages
+            are outstanding. The viewport's own content wrapper sits between
+            the list and its items; it stays a plain div because CDK positions
+            it with a transform, so flattening it out of the tree would break
+            the scrolling itself.
           -->
           <div
-            *cdkVirtualFor="let entry of entries(); trackBy: trackById"
+            *cdkVirtualFor="let entry of entries(); let index = index; trackBy: trackById"
             data-testid="entry-row"
             data-accent
+            role="listitem"
+            [attr.aria-label]="editing() === entry.id ? null : rowLabel(entry)"
+            [attr.aria-posinset]="index + 1"
+            [attr.aria-setsize]="rowSetSize()"
             [attr.data-entry-id]="entry.id"
             [attr.data-system]="entry.is_system"
             [attr.data-editing]="editing() === entry.id"

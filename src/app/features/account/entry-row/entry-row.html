@@ -1,6 +1,8 @@
 @if (entry().is_system) {
   <span
     data-testid="entry-system-checkbox"
+    role="img"
+    aria-label="Écriture système, non pointable"
     hlmTooltip="Modifiable depuis les paramètres du compte"
     class="flex size-[21px] shrink-0 items-center justify-center rounded-[7px] border-[1.5px] border-border bg-muted text-muted-foreground"
   >
@@ -70,6 +72,8 @@
     @if (entry().is_recurring) {
       <span
         data-testid="entry-recurring"
+        role="img"
+        aria-label="Générée par une écriture périodique"
         hlmTooltip="Générée par une écriture périodique"
         class="flex shrink-0 items-center text-muted-foreground"
       >
@@ -96,6 +100,8 @@
   @if (entry().is_system) {
     <span
       data-testid="entry-locked"
+      role="img"
+      aria-label="Écriture verrouillée, modifiable depuis les paramètres du compte"
       hlmTooltip="Modifiable depuis les paramètres du compte"
       class="flex size-[21px] items-center justify-center text-muted-foreground opacity-60"
     >
