@@ -5,13 +5,13 @@
   data-accent-solid
   [attr.aria-checked]="reconciled()"
   [attr.aria-label]="reconciled() ? 'Écriture pointée' : 'Écriture non pointée'"
-  class="flex size-7 shrink-0 items-center justify-center rounded-lg border-[1.5px] border-border text-white outline-none"
+  class="flex size-[21px] shrink-0 items-center justify-center rounded-[7px] border-[1.5px] border-border text-white outline-none"
   [style.background-color]="reconciled() ? accountColor() : 'transparent'"
   [style.border-color]="reconciled() ? accountColor() : ''"
   (click)="reconciledToggled.emit()"
 >
   @if (reconciled()) {
-    <ng-icon name="lucideCheck" size="14" />
+    <ng-icon name="lucideCheck" size="11" />
   }
 </button>
 
@@ -21,7 +21,7 @@
   [date]="draftDate()"
   [formatDate]="formatDraftDate()"
   (dateChange)="onDateChange($event)"
-  class="w-[132px] shrink-0"
+  class="w-[99px] shrink-0"
 >
   <hlm-date-picker-input
     inputId="entry-form-date"
@@ -31,12 +31,12 @@
     [showClear]="false"
     [formatInputDate]="formatDraftDate()"
     [parseDate]="parseInputDate"
-    class="bg-card text-[12.5px]"
+    class="h-auto bg-card py-0 text-[9.5px] [&_input]:h-auto [&_input]:py-0.5 [&_[data-slot=input-group-addon]]:py-0"
   />
 </hlm-date-picker>
 
 <hlm-select
-  class="flex w-[170px] shrink-0 items-center gap-2 rounded-[7px] border border-border bg-card px-1.5 py-1"
+  class="flex w-[128px] shrink-0 items-center gap-1.5 rounded-[5px] border border-border bg-card px-1 py-0.5"
   [value]="categoryValue()"
   [itemToString]="categoryItemToString"
   (valueChange)="onCategoryChange($event)"
@@ -47,13 +47,13 @@
     data-testid="entry-form-category"
     data-focus-ring
     aria-label="Poste de l’écriture"
-    class="h-auto w-full border-none bg-transparent p-0 text-[12px] font-semibold shadow-none focus-visible:ring-0"
+    class="h-auto w-full border-none bg-transparent p-0 text-[9px] font-semibold shadow-none focus-visible:ring-0"
   >
     <span
-      class="flex size-6 shrink-0 items-center justify-center rounded-[7px] text-white"
+      class="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] text-white"
       [style.background-color]="categorySwatch().color"
     >
-      <ng-icon [name]="categorySwatch().icon" size="13" />
+      <ng-icon [name]="categorySwatch().icon" size="10" />
     </span>
     <hlm-select-value placeholder="Aucun poste" />
   </hlm-select-trigger>
@@ -97,8 +97,8 @@
   </hlm-select-content>
 </hlm-select>
 
-<span class="flex min-w-0 flex-1 flex-col gap-1">
-  <span class="flex items-center gap-2">
+<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+  <span class="flex items-center gap-1.5">
     <input
       #labelField
       id="entry-form-label"
@@ -107,7 +107,7 @@
       data-focus-ring
       placeholder="Libellé"
       aria-label="Libellé de l’écriture"
-      class="min-w-0 flex-1 rounded-[7px] border border-border bg-card px-2 py-1 text-[13.5px] font-bold outline-none"
+      class="min-w-0 flex-1 rounded-[5px] border border-border bg-card px-1.5 py-0.5 text-[10px] font-bold outline-none"
       [class.border-destructive]="labelError() !== null"
       [value]="draft().label"
       (input)="patch({ label: $any($event.target).value })"
@@ -115,7 +115,7 @@
     @if (labelError(); as message) {
       <span
         data-testid="entry-form-label-error"
-        class="shrink-0 text-[11px] font-semibold text-destructive"
+        class="shrink-0 text-[8.5px] font-semibold text-destructive"
       >
         {{ message }}
       </span>
@@ -128,22 +128,22 @@
     data-focus-ring
     placeholder="Description (optionnel)"
     aria-label="Description de l’écriture"
-    class="w-full rounded-[7px] border border-border bg-card px-2 py-0.5 text-[12px] text-muted-foreground outline-none"
+    class="w-full rounded-[5px] border border-border bg-card px-1.5 py-0 text-[9px] text-muted-foreground outline-none"
     [value]="draft().description"
     (input)="patch({ description: $any($event.target).value })"
   />
 </span>
 
-<span class="flex shrink-0 flex-col items-end gap-1">
-  <span class="flex items-center gap-1">
-    <span class="flex gap-[3px]">
+<span class="flex shrink-0 flex-col items-end gap-0.5">
+  <span class="flex items-center gap-0.5">
+    <span class="flex gap-[2px]">
       <button
         type="button"
         data-testid="entry-form-debit"
         data-accent-solid
         [attr.data-selected]="isDebit()"
         [attr.aria-pressed]="isDebit()"
-        class="rounded-md border px-1.5 py-1 text-[11px] font-semibold outline-none transition-colors"
+        class="rounded-[4px] border px-1 py-0.5 text-[8.5px] font-semibold outline-none transition-colors"
         [class]="
           isDebit()
             ? 'border-destructive bg-destructive text-white'
@@ -159,7 +159,7 @@
         data-accent-solid
         [attr.data-selected]="!isDebit()"
         [attr.aria-pressed]="!isDebit()"
-        class="rounded-md border px-1.5 py-1 text-[11px] font-semibold outline-none transition-colors"
+        class="rounded-[4px] border px-1 py-0.5 text-[8.5px] font-semibold outline-none transition-colors"
         [class]="
           isDebit()
             ? 'border-border hover:border-emerald-600 hover:text-emerald-600 dark:hover:border-emerald-400 dark:hover:text-emerald-400'
@@ -178,7 +178,7 @@
       data-focus-ring
       placeholder="0,00"
       aria-label="Montant de l’écriture"
-      class="w-[90px] rounded-[7px] border border-border bg-card px-2 py-1.5 text-right font-mono text-[14px] font-semibold outline-none"
+      class="w-[68px] rounded-[5px] border border-border bg-card px-1.5 py-1 text-right font-mono text-[10.5px] font-semibold outline-none"
       [class.border-destructive]="amountError() !== null"
       [value]="draft().amount"
       (input)="onAmountInput($any($event.target).value)"
@@ -187,25 +187,25 @@
   @if (amountError(); as message) {
     <span
       data-testid="entry-form-amount-error"
-      class="text-[11px] font-semibold whitespace-nowrap text-destructive"
+      class="text-[8.5px] font-semibold whitespace-nowrap text-destructive"
     >
       {{ message }}
     </span>
   }
 </span>
 
-<span class="flex w-16 shrink-0 items-center justify-end gap-1">
+<span class="flex w-12 shrink-0 items-center justify-end gap-[3px]">
   <button
     type="button"
     data-testid="entry-save"
     data-accent-solid
     hlmTooltip="Enregistrer"
     aria-label="Enregistrer l’écriture"
-    class="flex size-7 items-center justify-center rounded-lg bg-emerald-600 text-white outline-none transition-colors hover:bg-emerald-700 disabled:opacity-50 dark:bg-emerald-500 dark:hover:bg-emerald-600"
+    class="flex size-[21px] items-center justify-center rounded-[7px] bg-emerald-600 text-white outline-none transition-colors hover:bg-emerald-700 disabled:opacity-50 dark:bg-emerald-500 dark:hover:bg-emerald-600"
     [disabled]="saving()"
     (click)="attemptSave(); $event.stopPropagation()"
   >
-    <ng-icon name="lucideCheck" size="14" />
+    <ng-icon name="lucideCheck" size="11" />
   </button>
   <button
     type="button"
@@ -213,9 +213,9 @@
     data-accent-solid
     hlmTooltip="Annuler"
     aria-label="Annuler la modification"
-    class="flex size-7 items-center justify-center rounded-lg bg-destructive/10 text-destructive outline-none transition-colors hover:bg-destructive hover:text-white"
+    class="flex size-[21px] items-center justify-center rounded-[7px] bg-destructive/10 text-destructive outline-none transition-colors hover:bg-destructive hover:text-white"
     (click)="cancelled.emit(); $event.stopPropagation()"
   >
-    <ng-icon name="lucideX" size="14" />
+    <ng-icon name="lucideX" size="11" />
   </button>
 </span>
