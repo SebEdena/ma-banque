@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.11.1] - 2026-12-24
+
+### Bug Fixes
+
+- Harden balance update
+
 ## [0.11.0] - 2026-12-24
 
 ### Bug Fixes
