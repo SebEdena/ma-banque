@@ -4,16 +4,16 @@
     role="img"
     aria-label="Écriture système, non pointable"
     hlmTooltip="Modifiable depuis les paramètres du compte"
-    class="flex size-[21px] shrink-0 items-center justify-center rounded-[7px] border-[1.5px] border-border bg-muted text-muted-foreground"
+    class="flex size-[25px] shrink-0 items-center justify-center rounded-[8px] border-[1.5px] border-border bg-muted text-muted-foreground"
   >
-    <ng-icon name="lucideLock" size="11" />
+    <ng-icon name="lucideLock" size="13" />
   </span>
 } @else {
   <!--
     The button's own padding, cancelled back out by a matching negative
     margin, extends its hit area left into the row's padding and right into
     half the gap before the date column — dead space no other zone claims —
-    without changing its 21px footprint in the row's flex flow (now equal
+    without changing its 25px footprint in the row's flex flow (now equal
     to the delete button's, at the row's other end). A click aimed at the
     checkbox but a little off still toggles it instead of falling through to
     the row's startEdit.
@@ -26,16 +26,16 @@
     [attr.data-reconciled]="entry().reconciled"
     [attr.aria-checked]="entry().reconciled"
     [attr.aria-label]="entry().reconciled ? 'Écriture pointée' : 'Écriture non pointée'"
-    class="-ml-4 -mr-1.5 flex h-full shrink-0 items-center self-stretch pl-4 pr-1.5 outline-none"
+    class="-ml-3.5 -mr-1.5 flex h-full shrink-0 items-center self-stretch pl-3.5 pr-1.5 outline-none"
     (click)="reconciledToggled.emit(); $event.stopPropagation()"
   >
     <span
-      class="flex size-[21px] shrink-0 items-center justify-center rounded-[7px] border-[1.5px] text-white"
+      class="flex size-[25px] shrink-0 items-center justify-center rounded-[8px] border-[1.5px] text-white"
       [style.background-color]="entry().reconciled ? accountColor() : 'transparent'"
       [style.border-color]="entry().reconciled ? accountColor() : ''"
     >
       @if (entry().reconciled) {
-        <ng-icon name="lucideCheck" size="11" />
+        <ng-icon name="lucideCheck" size="13" />
       }
     </span>
   </button>
@@ -43,19 +43,19 @@
 
 <span
   data-testid="entry-date"
-  class="w-[87px] shrink-0 text-center text-[10px] text-muted-foreground"
+  class="w-[104px] shrink-0 text-center text-[12px] text-muted-foreground"
 >
   {{ parseIsoDate(entry().date) | dateFormat: dateFormat() }}
 </span>
 
-<span data-testid="entry-category" class="flex w-[128px] shrink-0 items-center gap-2">
+<span data-testid="entry-category" class="flex w-[153px] shrink-0 items-center gap-2">
   <span
-    class="flex size-[22px] shrink-0 items-center justify-center rounded-[7px] text-white"
+    class="flex size-[27px] shrink-0 items-center justify-center rounded-[8px] text-white"
     [style.background-color]="category().color"
   >
-    <ng-icon [name]="category().icon" size="11" />
+    <ng-icon [name]="category().icon" size="13" />
   </span>
-  <span class="truncate text-[9.5px] font-semibold text-muted-foreground">
+  <span class="truncate text-[11px] font-semibold text-muted-foreground">
     {{ category().name }}
   </span>
 </span>
@@ -64,7 +64,7 @@
   <span class="flex min-w-0 items-center gap-1">
     <span
       data-testid="entry-label"
-      class="truncate text-[11px] font-bold"
+      class="truncate text-[13px] font-bold"
       [class.text-muted-foreground]="entry().is_system"
     >
       {{ entry().is_system ? 'Solde de départ' : entry().label }}
@@ -77,12 +77,12 @@
         hlmTooltip="Générée par une écriture périodique"
         class="flex shrink-0 items-center text-muted-foreground"
       >
-        <ng-icon name="lucideCalendarClock" size="11" />
+        <ng-icon name="lucideCalendarClock" size="13" />
       </span>
     }
   </span>
   @if (entry().description) {
-    <span class="block truncate text-[9.5px] text-muted-foreground">
+    <span class="block truncate text-[11px] text-muted-foreground">
       {{ entry().description }}
     </span>
   }
@@ -90,22 +90,22 @@
 
 <span
   data-testid="entry-amount"
-  class="w-[90px] shrink-0 text-right font-mono text-[11px] font-semibold"
+  class="w-[108px] shrink-0 text-right font-mono text-[13.5px] font-semibold"
   [class]="entry().amount < 0 ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400'"
 >
   {{ entry().amount | currencyFormat: currencyFormat() }}
 </span>
 
-<span class="flex w-12 shrink-0 justify-end">
+<span class="flex w-14 shrink-0 justify-end">
   @if (entry().is_system) {
     <span
       data-testid="entry-locked"
       role="img"
       aria-label="Écriture verrouillée, modifiable depuis les paramètres du compte"
       hlmTooltip="Modifiable depuis les paramètres du compte"
-      class="flex size-[21px] items-center justify-center text-muted-foreground opacity-60"
+      class="flex size-[25px] items-center justify-center text-muted-foreground opacity-60"
     >
-      <ng-icon name="lucideLock" size="11" />
+      <ng-icon name="lucideLock" size="13" />
     </span>
   } @else {
     <button
@@ -114,10 +114,10 @@
       data-accent-solid
       hlmTooltip="Supprimer"
       aria-label="Supprimer l’écriture"
-      class="flex size-[21px] items-center justify-center rounded-[7px] bg-destructive/10 text-destructive outline-none transition-colors hover:bg-destructive hover:text-white"
+      class="flex size-[25px] items-center justify-center rounded-[8px] bg-destructive/10 text-destructive outline-none transition-colors hover:bg-destructive hover:text-white"
       (click)="deleteRequested.emit(); $event.stopPropagation()"
     >
-      <ng-icon name="lucideTrash2" size="11" />
+      <ng-icon name="lucideTrash2" size="13" />
     </button>
   }
 </span>

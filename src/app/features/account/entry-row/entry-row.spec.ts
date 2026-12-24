@@ -138,12 +138,12 @@ describe('EntryRow', () => {
     const fixture = await createEntryRow(entry());
 
     // Negative margins cancel the padding's contribution to the row's flex
-    // flow, so the checkbox keeps its 21px box there while the button element
+    // flow, so the checkbox keeps its 25px box there while the button element
     // itself — the actual click target — covers the row's own left padding
     // and half the gap before the date column. See the template comment for
     // why.
     const button = one(fixture, 'entry-reconciled') as HTMLButtonElement;
-    expect(button.className).toContain('-ml-4');
+    expect(button.className).toContain('-ml-3.5');
     expect(button.className).toContain('-mr-1.5');
     expect(button.className).toContain('self-stretch');
   });
