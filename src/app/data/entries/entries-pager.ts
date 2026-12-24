@@ -1,7 +1,14 @@
 import { Service, inject, signal } from '@angular/core';
 import { toast } from '@spartan-ng/brain/sonner';
 
-import { Entry, EntriesApi, EntryInput, SortDirection, parseEntryError } from './entries-api';
+import {
+  Entry,
+  EntriesApi,
+  EntryInput,
+  EntryPage,
+  SortDirection,
+  parseEntryError,
+} from './entries-api';
 
 /** How many entries a page request asks for — see `Account`'s own constant for why. */
 const PAGE_SIZE = 50;
@@ -62,6 +69,58 @@ export class EntriesPager {
     await this.fetchPage(this.generation, query, 0);
   }
 
+  /**
+   * Refetches every page the buffer currently holds and swaps the lot in at
+   * once — what a save, a delete or a filtered-out reconcile does.
+   *
+   * `reload` would be wrong there: it empties the buffer and refetches page 0
+   * only, so a user who had scrolled past the first page loses every page
+   * behind them, the virtual viewport collapses to `PAGE_SIZE` rows and the
+   * browser clamps their scroll offset back to the top. Refetching the same
+   * range keeps both their pages and (with `Account` restoring the offset)
+   * their position, while still letting the backend re-sort: an edited date
+   * can move the row, and a filter can drop it entirely, so patching the one
+   * row in place isn't enough.
+   *
+   * The buffer is left untouched until the last page lands, so the list never
+   * shrinks mid-refresh — a shorter list is exactly what clamps the offset.
+   */
+  async refresh(query: PageQuery): Promise<void> {
+    const buffered = this.entriesSignal().length;
+    if (buffered === 0) {
+      return this.reload(query);
+    }
+
+    this.generation += 1;
+    const generation = this.generation;
+    this.loadingSignal.set(true);
+    try {
+      const refreshed: Entry[] = [];
+      let hasMore = false;
+
+      for (let offset = 0; offset < buffered; offset += PAGE_SIZE) {
+        const page = await this.requestPage(query, offset);
+        if (generation !== this.generation) {
+          return;
+        }
+        refreshed.push(...page.entries);
+        hasMore = page.has_more;
+        if (!hasMore) {
+          break;
+        }
+      }
+
+      this.entriesSignal.set(refreshed);
+      this.hasMoreSignal.set(hasMore);
+    } catch (error) {
+      toast.error(parseEntryError(error));
+    } finally {
+      if (generation === this.generation) {
+        this.loadingSignal.set(false);
+      }
+    }
+  }
+
   /** Requests the next page and appends it, once the viewport is close to the buffer's end. */
   async loadMore(query: PageQuery): Promise<void> {
     if (this.loadingSignal() || !this.hasMoreSignal()) {
@@ -117,18 +176,23 @@ export class EntriesPager {
     );
   }
 
+  /** One `list_entries` request — the only place the query is put on the wire. */
+  private requestPage(query: PageQuery, offset: number): Promise<EntryPage> {
+    return this.entriesApi.listEntries(query.accountId, {
+      from: query.from,
+      to: query.to,
+      unreconciled_only: query.unreconciledOnly,
+      sort: query.sort,
+      page_size: PAGE_SIZE,
+      offset,
+      jump_to_date: null,
+    });
+  }
+
   private async fetchPage(generation: number, query: PageQuery, offset: number): Promise<void> {
     this.loadingSignal.set(true);
     try {
-      const page = await this.entriesApi.listEntries(query.accountId, {
-        from: query.from,
-        to: query.to,
-        unreconciled_only: query.unreconciledOnly,
-        sort: query.sort,
-        page_size: PAGE_SIZE,
-        offset,
-        jump_to_date: null,
-      });
+      const page = await this.requestPage(query, offset);
 
       if (generation !== this.generation) {
         return;
