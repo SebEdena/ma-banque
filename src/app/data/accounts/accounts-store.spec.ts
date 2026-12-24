@@ -76,6 +76,36 @@ describe('AccountsStore', () => {
     expect(accountsApi.listArchivedAccounts).toHaveBeenCalledTimes(3);
   });
 
+  it('refetches the lists on refreshFigures, so a moved balance is picked up', async () => {
+    const listActiveAccounts = vi
+      .fn()
+      .mockResolvedValueOnce([account({ id: 1, balance: 100 })])
+      .mockResolvedValue([account({ id: 1, balance: 75.5 })]);
+    const store = createStore({
+      listActiveAccounts,
+      listArchivedAccounts: vi.fn().mockResolvedValue([]),
+    });
+    await store.loaded;
+
+    await store.refreshFigures();
+
+    expect(store.active().map((a) => a.balance)).toEqual([75.5]);
+  });
+
+  it('toasts instead of rejecting when refreshFigures fails', async () => {
+    const store = createStore({
+      listActiveAccounts: vi
+        .fn()
+        .mockResolvedValueOnce([account({ id: 1 })])
+        .mockRejectedValue({ kind: 'Io', message: 'boom' }),
+      listArchivedAccounts: vi.fn().mockResolvedValue([]),
+    });
+    await store.loaded;
+
+    await expect(store.refreshFigures()).resolves.toBeUndefined();
+    expect(store.active().map((a) => a.id)).toEqual([1]);
+  });
+
   it('propagates a refused delete, so the caller can surface the guard', async () => {
     const store = createStore({
       listActiveAccounts: vi.fn().mockResolvedValue([]),

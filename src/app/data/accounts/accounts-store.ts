@@ -49,6 +49,27 @@ export class AccountsStore {
     this.archivedSignal.set(archived);
   }
 
+  /**
+   * Re-reads the lists after something *outside* this store moved an
+   * account's derived figures — the balance and last-entry date Rust
+   * recomputes from the register on every read. The entries screen owns
+   * those mutations (create/update/delete, recurring-entry generation) and
+   * has no account input to hand back, so it calls this instead of one of
+   * the CRUD methods.
+   *
+   * Unlike `reload`, a failure here is toasted rather than propagated:
+   * stale figures must not turn a save that actually succeeded into an
+   * error the user reads as a failed save.
+   */
+  async refreshFigures(): Promise<void> {
+    try {
+      await this.reload();
+    } catch (error) {
+      console.error('failed to refresh account figures', error);
+      toast.error(parseAccountError(error));
+    }
+  }
+
   async create(input: AccountInput): Promise<Account> {
     const created = await this.accountsApi.createAccount(input);
     await this.reload();
